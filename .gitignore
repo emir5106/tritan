@@ -1,0 +1,20 @@
+# Тяжёлые сгенерированные 3D-модели и рендеры (пересоздаются через scripts/generate_3d_models.py)
+models_3d_step/
+models_3d_stl/
+renders_3d/
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS / Editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+~$*

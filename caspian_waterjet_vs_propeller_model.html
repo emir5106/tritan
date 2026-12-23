@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Каспийское море (35–45 уз макс.): Водомёт vs Кормовой винт — Физика, ТО и Окупаемость</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background-color: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">Каспийское море (РМРС)</span>
+          <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Астрахань • Бюджет 800 млн ₽</span>
+          <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">30–35 уз рабочая • 35–45 уз макс.</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Водомёт vs Кормовой гребной винт (35–45 узлов макс.)</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          Полный перерасчёт под 35–45 узлов: физика на каспийской волне (винт за кормой), КПД, стоимость обслуживания и окупаемость
+        </p>
+      </div>
+      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 md:pb-0" role="tablist">
+        <button id="tab-sim" role="tab" aria-selected="true" onclick="switchTab('sim')"
+          class="tab-btn text-xs font-semibold px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+          1. Физика на волне (0–45 уз)
+        </button>
+        <button id="tab-compare" role="tab" aria-selected="false" onclick="switchTab('compare')"
+          class="tab-btn text-xs font-semibold px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+          2. КПД и критерии
+        </button>
+        <button id="tab-budget" role="tab" aria-selected="false" onclick="switchTab('budget')"
+          class="tab-btn text-xs font-semibold px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+          3. Бюджет, ТО и окупаемость
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: SIMULATION (0-45 KN) ==================== -->
+    <section id="panel-sim" class="space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <!-- Speed 5..45 kn -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)] font-medium">Скорость судна</span>
+              <span id="speed-label" class="font-mono font-bold text-sm">35 уз (64.8 км/ч)</span>
+            </div>
+            <input id="speed-slider" type="range" min="5" max="45" value="35" step="1"
+              class="w-full accent-[var(--primary)] cursor-pointer" oninput="onSimChange()" />
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <button onclick="setSpeed(14)" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">14 уз (МЛСП)</button>
+              <button onclick="setSpeed(35)" class="text-xs px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] font-semibold cursor-pointer">35 уз (крейсер.)</button>
+              <button onclick="setSpeed(45)" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">45 уз (макс.)</button>
+            </div>
+          </div>
+
+          <!-- Caspian Wave -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)] font-medium">Волнение Каспия</span>
+              <span id="wave-label" class="font-mono font-bold text-sm">2 балла (h = 0.7 м)</span>
+            </div>
+            <input id="wave-slider" type="range" min="0" max="4" value="2" step="1"
+              class="w-full accent-[var(--primary)] cursor-pointer" oninput="onSimChange()" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+              <span>0 (штиль)</span><span>2 (умерен.)</span><span>4 (крутая 2.0 м)</span>
+            </div>
+          </div>
+
+          <!-- Zone + Mode -->
+          <div class="space-y-1.5">
+            <span class="text-[var(--muted-foreground)] text-xs font-medium block">Акватория Каспия и режим</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="zone-north" onclick="setZone('north')"
+                class="text-xs font-semibold py-1.5 px-2 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+                Северный (мели)
+              </button>
+              <button id="zone-mid" onclick="setZone('mid')"
+                class="text-xs font-semibold py-1.5 px-2 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+                Средний (глубокий)
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="mode-fwd" onclick="setMode('fwd')"
+                class="text-xs font-semibold py-1.5 px-2 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+                Полный ход
+              </button>
+              <button id="mode-brake" onclick="setMode('brake')"
+                class="text-xs font-semibold py-1.5 px-2 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+                Crash-Stop / DP
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dual Canvas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Водомёт (2× ВД) — корпус «Глубокое V»</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Водозаборник → Диффузор → Закрытый импеллер → Сопло + Ковш</p>
+            </div>
+            <span id="wj-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-[var(--border)]">Оптимально</span>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] overflow-hidden">
+            <canvas id="canvas-wj" height="235"></canvas>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">КПД на волне</div>
+              <div id="wj-eff" class="font-mono font-bold text-sm mt-0.5">66%</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Кавитация</div>
+              <div id="wj-cav" class="font-mono font-bold text-sm mt-0.5">Нет</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Дальность (35 уз)</div>
+              <div id="wj-range" class="font-mono font-bold text-sm mt-0.5">480 миль</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Торм. путь</div>
+              <div id="wj-stop" class="font-mono font-bold text-sm mt-0.5">54 м</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Кормовой винт (Z-колонка / ЧПВ за транцем)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Расположен в задней части судна (не под днищем) • Гидротрим</p>
+            </div>
+            <span id="prop-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-[var(--border)]">Штатно</span>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] overflow-hidden">
+            <canvas id="canvas-prop" height="235"></canvas>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">КПД (Z / ЧПВ)</div>
+              <div id="prop-eff" class="font-mono font-bold text-sm mt-0.5">60% / 59%</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Кавитация</div>
+              <div id="prop-cav" class="font-mono font-bold text-sm mt-0.5">Начальная</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Дальность (35 уз)</div>
+              <div id="prop-range" class="font-mono font-bold text-sm mt-0.5">435 миль</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">Торм. путь</div>
+              <div id="prop-stop" class="font-mono font-bold text-sm mt-0.5">125 м</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 text-xs flex items-start gap-3">
+        <span id="sim-dot" class="w-2.5 h-2.5 rounded-full mt-1 shrink-0"></span>
+        <div id="sim-text" class="leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: EFFICIENCY & CRITERIA (0-45 KN) ==================== -->
+    <section id="panel-compare" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Пропульсивный КПД на Каспийском море (0–45 узлов, волна 2 балла)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Выделена рабочая/максимальная зона 35–45 узлов (сдвиг порога кавитации)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:var(--chart-1)"></span>Водомёт (ВД)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:var(--chart-2)"></span>Кормовой Z-привод</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:var(--chart-3)"></span>Кормовой ЧПВ</span>
+          </div>
+        </div>
+        <div class="w-full overflow-x-auto"><canvas id="canvas-eff" height="255"></canvas></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <h3 class="text-sm font-bold">Приоритеты (веса критериев)</h3>
+          <div id="weights-container" class="space-y-3 pt-1"></div>
+          <div class="pt-3 border-t border-[var(--card-border)] flex items-center justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">Итоговый балл (из 10):</span>
+            <div class="flex gap-3 font-mono font-bold">
+              <span style="color:var(--chart-1)">ВД: <span id="score-wj">8.8</span></span>
+              <span style="color:var(--chart-2)">Корм. винт: <span id="score-prop">6.9</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
+          <h3 class="text-sm font-bold">Сравнение на 35–45 узлах (Каспийское море, Астрахань)</h3>
+          <table class="w-full text-xs text-left border-collapse min-w-[520px]">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-semibold">Критерий</th>
+                <th class="py-2 px-3 font-semibold" style="color:var(--chart-1)">Водомёт (2× ВД)</th>
+                <th class="py-2 pl-3 font-semibold" style="color:var(--chart-2)">Кормовой винт (Z-привод / ЧПВ)</th>
+              </tr>
+            </thead>
+            <tbody id="criteria-tbody" class="divide-y divide-[var(--card-border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BUDGET, OPEX & PAYBACK (35-45 KN) ==================== -->
+    <section id="panel-budget" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+          <h2 class="text-sm font-bold">Экономика проекта (35–45 уз, РМРС)</h2>
+
+          <div class="space-y-1.5">
+            <label class="text-xs text-[var(--muted-foreground)] font-medium block">Сценарий работы на Каспии</label>
+            <select id="cfg-biz" onchange="applyBizPreset()"
+              class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="offshore">Обслуживание МЛСП / фрахт (~240 млн ₽/год)</option>
+              <option value="pax">Скоростные перевозки / туризм (~190 млн ₽/год)</option>
+              <option value="custom">Своя выручка (слайдер)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-[var(--muted-foreground)] font-medium">Годовая выручка судна</span>
+              <span id="cfg-rev-label" class="font-mono font-bold">240 млн ₽/год</span>
+            </div>
+            <input id="cfg-rev" type="range" min="130" max="360" step="10" value="240"
+              class="w-full accent-[var(--primary)] cursor-pointer" oninput="onRevSlider()" />
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs text-[var(--muted-foreground)] font-medium block">Корпус (верфи Астраханской обл.)</label>
+            <select id="cfg-hull" onchange="updateBudget()"
+              class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="amg">АМг5/АМг6 «Глубокое V» + аноды Zn/Al (ЮЦСС)</option>
+              <option value="comp">Морской композит (стеклопластик, РМРС)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs text-[var(--muted-foreground)] font-medium block">ГЭУ (~2×1100 кВт, сервис в Астрахани)</label>
+            <select id="cfg-engine" onchange="updateBudget()"
+              class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="weichai">2× Weichai/Baudouin 12M26 (склад/сервис Астрахань)</option>
+              <option value="zvezda">2× ПАО «Звезда» М401/М470 (РФ, морское исполн.)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-[var(--muted-foreground)] font-medium">Наработка в море в год</span>
+              <span id="cfg-hours-label" class="font-mono font-bold">1100 ч/год</span>
+            </div>
+            <input id="cfg-hours" type="range" min="500" max="2200" step="100" value="1100"
+              class="w-full accent-[var(--primary)] cursor-pointer" oninput="updateBudget()" />
+          </div>
+
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
+            <input id="cfg-offshore" type="checkbox" checked onchange="updateBudget()" class="accent-[var(--primary)]" />
+            <span>Северный Каспий (отмели + швартовки к МЛСП)</span>
+          </label>
+        </div>
+
+        <div class="lg:col-span-2 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold" style="color:var(--chart-1)">Водомёт (2× ВД) — Окупаемость</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:var(--chart-1);color:var(--primary-foreground)">Быстрее</span>
+              </div>
+              <div id="pb-wj" class="text-2xl font-mono font-bold">3.6 года</div>
+              <div id="pb-wj-sub" class="text-xs text-[var(--muted-foreground)]">Прибыль: ~168 млн ₽/год</div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold" style="color:var(--chart-2)">Кормовой винт (Z / ЧПВ) — Окупаемость</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Дольше</span>
+              </div>
+              <div id="pb-prop" class="text-2xl font-mono font-bold">4.1 года</div>
+              <div id="pb-prop-sub" class="text-xs text-[var(--muted-foreground)]">Прибыль: ~153 млн ₽/год</div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">График окупаемости (0–8 лет, накопленный денежный поток)</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Оба варианта укладываются в 800 млн ₽ с большим запасом, ВД окупается быстрее</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:var(--chart-1)"></span>Водомёт (ВД)</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:var(--chart-2)"></span>Кормовой винт</span>
+              </div>
+            </div>
+            <div class="w-full overflow-x-auto"><canvas id="canvas-payback" height="220"></canvas></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">CAPEX (35–45 уз, класс РМРС) vs Лимит 800 млн ₽</h3>
+              <span class="text-xs font-mono text-[var(--muted-foreground)]">Лимит: 800 млн ₽</span>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-semibold" style="color:var(--chart-1)">Водомёт (2× ВД)</span><span id="capex-wj-total" class="font-mono font-bold">605 млн ₽ (резерв 195 млн ₽)</span></div>
+              <div class="w-full h-4 rounded-full overflow-hidden flex border border-[var(--border)]" id="bar-wj"></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-semibold" style="color:var(--chart-2)">Кормовой винт (2× Z-привод / ЧПВ)</span><span id="capex-prop-total" class="font-mono font-bold">620 млн ₽ (резерв 180 млн ₽)</span></div>
+              <div class="w-full h-4 rounded-full overflow-hidden flex border border-[var(--border)]" id="bar-prop"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
+            <h3 class="text-sm font-bold">Детальная стоимость обслуживания (OPEX, 35–45 узлов)</h3>
+            <table class="w-full text-xs text-left border-collapse min-w-[500px]">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-2 pr-3 font-semibold">Статья расходов</th>
+                  <th class="py-2 px-3 font-semibold text-right" style="color:var(--chart-1)">ВД (в год)</th>
+                  <th class="py-2 px-3 font-semibold text-right" style="color:var(--chart-2)">Корм. винт (в год)</th>
+                  <th class="py-2 pl-3 font-semibold text-right">Экономия ВД за 5 лет</th>
+                </tr>
+              </thead>
+              <tbody id="opex-tbody" class="divide-y divide-[var(--card-border)] font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    function getThemeColors() {
+      const s = getComputedStyle(document.documentElement);
+      const get = (v, fb) => (s.getPropertyValue(v) || '').trim() || fb;
+      return { bg: get('--background', '#0f172a'), card: get('--card', '#1e293b'), fg: get('--foreground', '#f8fafc'), muted: get('--muted-foreground', '#94a3b8'), border: get('--border', '#334155'), primary: get('--primary', '#3b82f6'), c1: get('--chart-1', '#38bdf8'), c2: get('--chart-2', '#f97316'), c3: get('--chart-3', '#a855f7'), c4: get('--chart-4', '#10b981'), success: get('--success', '#22c55e'), warning: get('--warning', '#f59e0b'), error: get('--error', '#ef4444') };
+    }
+
+    const waveHeights = [0.0, 0.3, 0.7, 1.3, 2.0];
+    let state = { tab: 'sim', speed: 35, wave: 2, zone: 'north', mode: 'fwd', t: 0, weights: { speed: 9, seakeeping: 8, eco: 9, safety: 9, capex: 8, opex: 9 }, econ: { wjCapex: 605, propCapex: 620, wjNet: 168, propNet: 153 } };
+
+    const criteriaData = [
+      { key: 'speed', name: 'КПД на 35–45 узлах', wjScore: 9.2, propScore: 7.2,
+        wjText: '65–68% на всём диапазоне 35–45 узлов без кавитации; дальность ~480 миль.',
+        propText: 'На 30–36 уз Z-привод держит ~60–62%, но к 40–45 уз начинается кавитация (падение до 52–56%).' },
+      { key: 'seakeeping', name: 'Волнение Каспия (2–4 б.)', wjScore: 8.5, propScore: 7.0,
+        wjText: 'Стабильная тяга на 35–40 уз; на 4 баллах возможна редкая краткая аэрация (гасится «глубоким V»).',
+        propText: 'Винт за кормой меньше боится мели, но получает циклические удары на крутой волне и нагрузку на гидротрим.' },
+      { key: 'eco', name: 'Экологичность (замкнутое море)', wjScore: 9.2, propScore: 6.2,
+        wjText: 'Закрытый импеллер безопасен для каспийской нерпы и осетровых; нет подводного редуктора с маслом.',
+        propText: 'В кормовой Z-колонке есть масло в редукторе в воде + открытые лопасти опасны для фауны.' },
+      { key: 'safety', name: 'Безопасность и МЛСП', wjScore: 9.6, propScore: 6.0,
+        wjText: 'Идеален для швартовки к МЛСП и спасения людей из воды; тормоз с 35 уз за ~54 м.',
+        propText: 'Открытый винт выступает за транец (опасность при швартовке кормой), тормозной путь ~125 м.' },
+      { key: 'capex', name: 'Стоимость (бюджет 800 млн ₽)', wjScore: 8.8, propScore: 8.4,
+        wjText: '~605–630 млн ₽ (запас ~170–195 млн ₽!) — хватает двигателей 2×1100 кВт вместо гигантских 2×2400 кВт.',
+        propText: '~620–645 млн ₽ (запас ~155–180 млн ₽) — оба варианта уверенно проходят в бюджет 800 млн ₽.' },
+      { key: 'opex', name: 'Обслуживание и окупаемость', wjScore: 9.0, propScore: 6.8,
+        wjText: 'OPEX ~72 млн ₽/год; нет сложной угловой передачи в воде; окупается за ~3,6 года.',
+        propText: 'OPEX ~86 млн ₽/год (ТО угловых колонок, уплотнений, кавитация на 40–45 уз); окупается за ~4,1 года.' }
+    ];
+
+    function switchTab(tab) {
+      state.tab = tab;
+      ['sim', 'compare', 'budget'].forEach(id => {
+        document.getElementById('panel-' + id).classList.toggle('hidden', id !== tab);
+        document.getElementById('tab-' + id).setAttribute('aria-selected', id === tab ? 'true' : 'false');
+      });
+      if (tab === 'compare') drawEfficiencyChart();
+      if (tab === 'budget') updateBudget();
+    }
+
+    function effWJ(v, w) {
+      const base = 0.69 * (1 - Math.exp(-v / 12.5)) - 0.00004 * Math.pow(Math.max(0, v - 38), 2);
+      return Math.max(0.24, Math.min(0.68, base - w * 0.009));
+    }
+    function effZDrive(v, w) {
+      const rise = 0.66 * (1 - Math.exp(-v / 6.8));
+      const cav = v > 34 ? 0.00085 * Math.pow(v - 34, 2.0) : 0;
+      return Math.max(0.22, rise - cav - w * 0.012);
+    }
+    function effSPP(v, w) {
+      const base = v < 15 ? 0.26 + v * 0.012 : v < 32 ? 0.44 + (v - 15) * 0.009 : Math.min(0.63, 0.59 + (v - 32) * 0.0025);
+      return Math.max(0.20, base - w * 0.014);
+    }
+
+    function setSpeed(v) { state.speed = v; document.getElementById('speed-slider').value = v; onSimChange(); }
+    function setZone(z) {
+      state.zone = z;
+      ['north', 'mid'].forEach(id => {
+        const el = document.getElementById('zone-' + id), a = id === z;
+        el.style.backgroundColor = a ? 'var(--primary)' : 'transparent';
+        el.style.color = a ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        el.style.borderColor = a ? 'var(--primary)' : 'var(--border)';
+      });
+      onSimChange();
+    }
+    function setMode(m) {
+      state.mode = m;
+      ['fwd', 'brake'].forEach(id => {
+        const el = document.getElementById('mode-' + id), a = id === m;
+        el.style.backgroundColor = a ? 'var(--primary)' : 'transparent';
+        el.style.color = a ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        el.style.borderColor = a ? 'var(--primary)' : 'var(--border)';
+      });
+      onSimChange();
+    }
+
+    function onSimChange() {
+      state.speed = Number(document.getElementById('speed-slider').value);
+      state.wave = Number(document.getElementById('wave-slider').value);
+      document.getElementById('speed-label').textContent = `${state.speed} уз (${(state.speed * 1.852).toFixed(1)} км/ч)`;
+      document.getElementById('wave-label').textContent = `${state.wave} балла (h = ${waveHeights[state.wave].toFixed(1)} м)`;
+
+      const wE = Math.round(effWJ(state.speed, state.wave) * 100);
+      const zE = Math.round(effZDrive(state.speed, state.wave) * 100);
+      const sE = Math.round(effSPP(state.speed, state.wave) * 100);
+
+      document.getElementById('wj-eff').textContent = `${wE}%`;
+      document.getElementById('prop-eff').textContent = `${zE}% / ${sE}%`;
+      document.getElementById('wj-cav').textContent = state.wave >= 4 && state.speed > 40 ? 'Аэрация' : 'Нет';
+      document.getElementById('prop-cav').textContent = state.speed >= 40 ? 'Умеренная' : state.speed >= 35 ? 'Начальная' : 'Нет';
+      document.getElementById('wj-range').textContent = `${Math.round(490 * (wE / 66))} миль`;
+      document.getElementById('prop-range').textContent = `${Math.round(490 * (Math.max(zE, sE) / 66))} миль`;
+      const wjStop = Math.round(0.039 * state.speed * state.speed + 7);
+      const propStop = Math.round(0.092 * state.speed * state.speed + 12);
+      document.getElementById('wj-stop').textContent = `${wjStop} м`;
+      document.getElementById('prop-stop').textContent = `${propStop} м`;
+
+      const c = getThemeColors(), wjB = document.getElementById('wj-badge'), prB = document.getElementById('prop-badge');
+      const dot = document.getElementById('sim-dot'), txt = document.getElementById('sim-text');
+      wjB.textContent = state.speed >= 28 ? 'Оптимально' : 'Малый ход';
+      wjB.style.color = state.speed >= 28 ? c.success : c.c1;
+      wjB.style.borderColor = wjB.style.color;
+
+      if (state.speed >= 40) { prB.textContent = 'Кавитация Z-винта'; prB.style.color = c.warning; prB.style.borderColor = c.warning; }
+      else { prB.textContent = 'Штатная работа'; prB.style.color = c.success; prB.style.borderColor = c.success; }
+
+      if (state.mode === 'brake') {
+        dot.style.backgroundColor = c.c1;
+        txt.innerHTML = `<strong>Экстренное торможение с ${state.speed} узлов / МЛСП:</strong> водомёт останавливается за <strong>~${wjStop} м</strong> (кормовой винт — ~${propStop} м) и безопасен при швартовке кормой и подъёме людей из воды.`;
+      } else if (state.speed >= 40) {
+        dot.style.backgroundColor = c.warning;
+        txt.innerHTML = `<strong>Максимальный режим ${state.speed} узлов (35–45 уз):</strong> на кормовом Z-приводе начинается кавитация (КПД снижается до ${zE}%), тогда как водомёт сохраняет <strong>${wE}%</strong> без эрозии лопастей.`;
+      } else {
+        dot.style.backgroundColor = c.success;
+        txt.innerHTML = `<strong>Крейсерский ход ${state.speed} узлов (волна ${state.wave} балла):</strong> оба решения работоспособны и укладываются в бюджет 800 млн ₽, но водомёт экономичнее (${wE}% против ${zE}%) и дешевле в обслуживании на Каспии.`;
+      }
+    }
+
+    const ptsWJ = Array.from({ length: 40 }, (_, i) => ({ p: i / 40, yOff: (Math.random() - 0.5) * 16 }));
+    const ptsPr = Array.from({ length: 40 }, (_, i) => ({ p: i / 40, yOff: (Math.random() - 0.5) * 32 }));
+    function waveYAt(x, baseY) { return baseY + Math.sin(x * 0.025 + state.t * (0.04 + state.speed * 0.0022)) * state.wave * 4.2; }
+
+    function drawWaterjet(ctx, w, h, c) {
+      ctx.clearRect(0, 0, w, h);
+      const baseWaterY = 60, pitch = Math.sin(state.t * 0.07) * state.wave * 2.0, heave = Math.cos(state.t * 0.07) * state.wave * 2.3, hullBottom = 132 + heave;
+      ctx.fillStyle = c.c1 + '20'; ctx.beginPath(); ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 8) ctx.lineTo(x, waveYAt(x, baseWaterY));
+      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c.c1; ctx.lineWidth = 2; ctx.beginPath();
+      for (let x = 0; x <= w; x += 8) { const y = waveYAt(x, baseWaterY); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+
+      if (state.zone === 'north') {
+        const bedY = h - 22;
+        ctx.fillStyle = c.warning + '25'; ctx.fillRect(0, bedY, w, 22);
+        ctx.strokeStyle = c.warning; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, bedY); ctx.lineTo(w, bedY); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = c.muted; ctx.font = '12px sans-serif'; ctx.fillText('Северный Каспий (~2.5 м) • осадка ВД ~0.95 м', 10, bedY - 5);
+      } else { ctx.fillStyle = c.muted; ctx.font = '12px sans-serif'; ctx.fillText('Средний Каспий (глубина > 50 м)', 10, h - 10); }
+
+      ctx.fillStyle = c.card; ctx.strokeStyle = c.fg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(w * 0.88, 42 + heave - pitch); ctx.lineTo(w * 0.24, 42 + heave + pitch); ctx.lineTo(w * 0.24, hullBottom + pitch); ctx.lineTo(w * 0.82, hullBottom - pitch); ctx.quadraticCurveTo(w * 0.92, hullBottom - pitch, w * 0.95, 62 + heave - pitch); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      const inX = w * 0.54, impX = w * 0.36, nozX = w * 0.22, ductY = 94 + heave + pitch * 0.5;
+      ctx.fillStyle = c.c1 + '38'; ctx.strokeStyle = c.c1; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(inX + 20, hullBottom); ctx.quadraticCurveTo(inX - 10, ductY + 18, impX + 16, ductY + 13); ctx.lineTo(nozX, ductY + 8); ctx.lineTo(nozX, ductY - 8); ctx.lineTo(impX + 16, ductY - 13); ctx.quadraticCurveTo(inX - 22, ductY - 10, inX - 22, hullBottom); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      const ph = state.t * (0.08 + state.speed * 0.008);
+      ctx.strokeStyle = c.primary; ctx.lineWidth = 3;
+      for (let b = 0; b < 3; b++) { const yy = Math.sin(ph + b * 2.1) * 10; ctx.beginPath(); ctx.moveTo(impX, ductY); ctx.lineTo(impX - 4, ductY + yy); ctx.stroke(); }
+
+      const isBrake = state.mode === 'brake';
+      ctx.strokeStyle = isBrake ? c.error : c.muted; ctx.lineWidth = 3; ctx.beginPath();
+      if (isBrake) ctx.arc(nozX - 13, ductY, 15, -Math.PI * 0.55, Math.PI * 0.55); else ctx.arc(nozX - 10, ductY - 21, 12, -Math.PI * 0.3, Math.PI * 0.3);
+      ctx.stroke();
+
+      const spd = 0.006 + state.speed * 0.0006;
+      ptsWJ.forEach(pt => {
+        pt.p = (pt.p + spd) % 1; let x, y;
+        if (pt.p < 0.3) { const k = pt.p / 0.3; x = w * 0.94 - k * (w * 0.94 - inX); y = hullBottom + 10 - k * 8 + pt.yOff * 0.2; }
+        else if (pt.p < 0.62) { const k = (pt.p - 0.3) / 0.32; x = inX - k * (inX - nozX); y = hullBottom - k * (hullBottom - ductY) + pt.yOff * 0.3; }
+        else { const k = (pt.p - 0.62) / 0.38; if (isBrake) { x = nozX - 6 + k * 52; y = ductY + 12 + k * 38; } else { x = nozX - k * (nozX - 6); y = ductY + pt.yOff * (0.3 + k * 0.6); } }
+        ctx.fillStyle = isBrake && pt.p >= 0.62 ? c.error : c.c1; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = c.fg; ctx.font = '12px sans-serif'; ctx.fillText('Сопло + ковш', nozX - 16, ductY - 26); ctx.fillText('Водозаборник', inX - 28, hullBottom + 16);
+    }
+
+    function drawPropeller(ctx, w, h, c) {
+      ctx.clearRect(0, 0, w, h);
+      const baseWaterY = 60, pitch = Math.sin(state.t * 0.07) * state.wave * 2.0, heave = Math.cos(state.t * 0.07) * state.wave * 2.3, hullBottom = 132 + heave;
+      const transomX = w * 0.28, propX = transomX - 46, propY = hullBottom - 16 + pitch;
+
+      ctx.fillStyle = c.c1 + '20'; ctx.beginPath(); ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 8) ctx.lineTo(x, waveYAt(x, baseWaterY));
+      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c.c1; ctx.lineWidth = 2; ctx.beginPath();
+      for (let x = 0; x <= w; x += 8) { const y = waveYAt(x, baseWaterY); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+
+      if (state.zone === 'north') {
+        const bedY = h - 22;
+        ctx.fillStyle = c.warning + '22'; ctx.fillRect(0, bedY, w, 22);
+        ctx.strokeStyle = c.warning; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, bedY); ctx.lineTo(w, bedY); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = c.muted; ctx.font = '12px sans-serif'; ctx.fillText('Северный Каспий (~2.5 м) • винт за кормой (~1.25 м)', 10, bedY - 5);
+      } else { ctx.fillStyle = c.muted; ctx.font = '12px sans-serif'; ctx.fillText('Средний Каспий (глубина > 50 м)', 10, h - 10); }
+
+      ctx.fillStyle = c.card; ctx.strokeStyle = c.fg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(w * 0.90, 42 + heave - pitch); ctx.lineTo(transomX, 42 + heave + pitch); ctx.lineTo(transomX, hullBottom + pitch); ctx.lineTo(w * 0.84, hullBottom - pitch); ctx.quadraticCurveTo(w * 0.93, hullBottom - pitch, w * 0.96, 62 + heave - pitch); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = c.muted + '44'; ctx.strokeStyle = c.muted; ctx.lineWidth = 1.5;
+      ctx.fillRect(transomX + 18, 76 + heave + pitch * 0.5, w * 0.22, 36); ctx.strokeRect(transomX + 18, 76 + heave + pitch * 0.5, w * 0.22, 36);
+      ctx.fillStyle = c.fg; ctx.font = '12px sans-serif'; ctx.fillText('Дизель (в корме)', transomX + 24, 98 + heave + pitch * 0.5);
+
+      ctx.strokeStyle = c.fg; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(transomX + 18, 102 + heave + pitch * 0.6); ctx.lineTo(propX, propY); ctx.stroke();
+      ctx.strokeStyle = c.primary; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(transomX, 74 + heave + pitch); ctx.lineTo(propX + 14, propY - 6); ctx.stroke();
+      ctx.fillStyle = c.muted + '77'; ctx.strokeStyle = c.fg; ctx.lineWidth = 1.5; ctx.fillRect(transomX - 24, propY - 14, 10, 28); ctx.strokeRect(transomX - 24, propY - 14, 10, 28);
+
+      const ph = state.t * (0.09 + state.speed * 0.009);
+      ctx.strokeStyle = c.c2; ctx.lineWidth = 4;
+      for (let b = 0; b < 4; b++) { const yy = Math.sin(ph + b * 1.57) * 20; ctx.beginPath(); ctx.moveTo(propX, propY); ctx.lineTo(propX - 3, propY + yy); ctx.stroke(); }
+      ctx.fillStyle = c.fg; ctx.beginPath(); ctx.arc(propX, propY, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      const cav = Math.max(0, (state.speed - 34) / 14) + state.wave * 0.06, spd = 0.007 + state.speed * 0.0006;
+      ptsPr.forEach((pt, idx) => {
+        pt.p = (pt.p + spd) % 1;
+        const x = propX - pt.p * (propX - 6);
+        const y = propY + pt.yOff * (0.35 + pt.p * 0.7) + Math.sin(state.t * 0.22 + idx) * (2.5 + cav * 6);
+        if (cav > 0.16 && (idx % 2 === 0)) { ctx.strokeStyle = c.warning; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 2 + cav * 2.0, 0, Math.PI * 2); ctx.stroke(); }
+        else { ctx.fillStyle = c.c1; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      });
+      ctx.fillStyle = c.fg; ctx.font = '12px sans-serif'; ctx.fillText('Винт за кормой', Math.max(8, propX - 36), propY + 36);
+      ctx.fillText('Гидротрим', transomX - 58, 66 + heave + pitch);
+      if (cav > 0.3) { ctx.fillStyle = c.warning; ctx.fillText('Кавитация!', 10, propY - 26); }
+    }
+
+    function animate() {
+      state.t += 1;
+      if (state.tab === 'sim') {
+        const c = getThemeColors(), cWJ = document.getElementById('canvas-wj'), cPr = document.getElementById('canvas-prop');
+        if (cWJ.width !== cWJ.clientWidth) cWJ.width = cWJ.clientWidth || 460;
+        if (cPr.width !== cPr.clientWidth) cPr.width = cPr.clientWidth || 460;
+        drawWaterjet(cWJ.getContext('2d'), cWJ.width, cWJ.height, c);
+        drawPropeller(cPr.getContext('2d'), cPr.width, cPr.height, c);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function drawEfficiencyChart() {
+      const canvas = document.getElementById('canvas-eff'), w = canvas.clientWidth || 720, h = canvas.height;
+      canvas.width = w; const ctx = canvas.getContext('2d'), c = getThemeColors(); ctx.clearRect(0, 0, w, h);
+      const pad = { l: 46, r: 20, t: 22, b: 34 }, cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+      const xOf = v => pad.l + (v / 45) * cw, yOf = e => pad.t + ch - ((e - 0.20) / 0.55) * ch;
+
+      ctx.fillStyle = c.success + '22'; ctx.fillRect(xOf(35), pad.t, xOf(45) - xOf(35), ch);
+      ctx.fillStyle = c.success; ctx.font = '12px sans-serif'; ctx.fillText('35–45 уз (цель)', xOf(35) + 4, pad.t + 14);
+      ctx.strokeStyle = c.border; ctx.lineWidth = 1;
+      [0.25, 0.40, 0.55, 0.70].forEach(e => { const y = yOf(e); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke(); ctx.fillStyle = c.muted; ctx.fillText(Math.round(e * 100) + '%', 6, y + 4); });
+      [0, 10, 20, 30, 35, 40, 45].forEach(v => { const x = xOf(v); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ch); ctx.stroke(); ctx.fillStyle = c.muted; ctx.fillText(v + ' уз', x - 12, h - 10); });
+
+      function plot(fn, color, dashed) {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash(dashed ? [6, 4] : []); ctx.beginPath();
+        for (let v = 4; v <= 45; v++) { const x = xOf(v), y = yOf(fn(v, 2)); if (v === 4) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      plot(effWJ, c.c1, false); plot(effZDrive, c.c2, false); plot(effSPP, c.c3, true);
+    }
+
+    function renderCriteria() {
+      const wc = document.getElementById('weights-container'); wc.innerHTML = '';
+      criteriaData.forEach(item => { const d = document.createElement('div'); d.className = 'space-y-1'; d.innerHTML = `<div class="flex justify-between text-xs"><span>${item.name}</span><span id="w-${item.key}" class="font-mono font-bold">${state.weights[item.key]}/10</span></div><input type="range" min="1" max="10" value="${state.weights[item.key]}" class="w-full accent-[var(--primary)] cursor-pointer" oninput="updW('${item.key}',this.value)" />`; wc.appendChild(d); });
+      const tb = document.getElementById('criteria-tbody'); tb.innerHTML = '';
+      criteriaData.forEach(item => { const tr = document.createElement('tr'); tr.innerHTML = `<td class="py-2.5 pr-3 font-semibold align-top">${item.name}</td><td class="py-2.5 px-3 align-top text-[var(--muted-foreground)]"><span class="font-mono font-bold text-[var(--foreground)]">${item.wjScore}/10</span> — ${item.wjText}</td><td class="py-2.5 pl-3 align-top text-[var(--muted-foreground)]"><span class="font-mono font-bold text-[var(--foreground)]">${item.propScore}/10</span> — ${item.propText}</td>`; tb.appendChild(tr); });
+      recalcScores();
+    }
+    function updW(k, v) { state.weights[k] = Number(v); document.getElementById('w-' + k).textContent = `${v}/10`; recalcScores(); }
+    function recalcScores() { let sw = 0, wj = 0, pr = 0; criteriaData.forEach(i => { const w = state.weights[i.key]; sw += w; wj += w * i.wjScore; pr += w * i.propScore; }); document.getElementById('score-wj').textContent = (wj / sw).toFixed(1); document.getElementById('score-prop').textContent = (pr / sw).toFixed(1); }
+
+    function applyBizPreset() { const v = document.getElementById('cfg-biz').value; if (v === 'offshore') document.getElementById('cfg-rev').value = 240; else if (v === 'pax') document.getElementById('cfg-rev').value = 190; updateBudget(); }
+    function onRevSlider() { document.getElementById('cfg-biz').value = 'custom'; updateBudget(); }
+
+    function drawPaybackChart() {
+      const canvas = document.getElementById('canvas-payback'), w = canvas.clientWidth || 680, h = canvas.height; canvas.width = w;
+      const ctx = canvas.getContext('2d'), c = getThemeColors(); ctx.clearRect(0, 0, w, h);
+      const { wjCapex, propCapex, wjNet, propNet } = state.econ;
+      const maxY = Math.max(400, -wjCapex + wjNet * 8, -propCapex + propNet * 8, 250), minY = -Math.max(wjCapex, propCapex) - 60;
+      const pad = { l: 58, r: 22, t: 18, b: 30 }, cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+      const xOf = yr => pad.l + (yr / 8) * cw, yOf = val => pad.t + ch - ((val - minY) / (maxY - minY)) * ch;
+
+      ctx.strokeStyle = c.border; ctx.lineWidth = 1;
+      for (let yr = 0; yr <= 8; yr += 1) { const x = xOf(yr); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ch); ctx.stroke(); ctx.fillStyle = c.muted; ctx.font = '12px sans-serif'; ctx.fillText(yr + ' г.', x - 10, h - 8); }
+      const y0 = yOf(0);
+      ctx.strokeStyle = c.fg; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(pad.l + cw, y0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = c.fg; ctx.font = '12px sans-serif'; ctx.fillText('0 ₽', 18, y0 + 4);
+      ctx.fillStyle = c.muted; ctx.fillText('-600', 14, yOf(-600) + 4);
+      if (maxY >= 400) ctx.fillText('+400', 12, yOf(400) + 4);
+
+      function plotLine(capex, net, color) {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.8; ctx.beginPath();
+        for (let yr = 0; yr <= 8; yr++) { const x = xOf(yr), y = yOf(-capex + net * yr); if (yr === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke();
+        if (net > 0) { const be = capex / net; if (be <= 8) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(xOf(be), y0, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = c.fg; ctx.font = '12px monospace'; ctx.fillText(be.toFixed(1) + ' г.', xOf(be) - 14, y0 - 10); } }
+      }
+      plotLine(propCapex, propNet, c.c2); plotLine(wjCapex, wjNet, c.c1);
+    }
+
+    function updateBudget() {
+      const rev = Number(document.getElementById('cfg-rev').value), hull = document.getElementById('cfg-hull').value, eng = document.getElementById('cfg-engine').value, hours = Number(document.getElementById('cfg-hours').value), offshore = document.getElementById('cfg-offshore').checked;
+      document.getElementById('cfg-rev-label').textContent = `${rev} млн ₽/год`; document.getElementById('cfg-hours-label').textContent = `${hours} ч/год`;
+
+      // Lower power needed for 35-45 kn max (~2x1100 kW instead of 2x2400 kW!) -> huge CAPEX savings!
+      const hullBase = hull === 'amg' ? 235 : 255;
+      const engBase = eng === 'weichai' ? 165 : 185;
+      const sysBase = 120;
+      const wjParts = [hullBase, engBase, 85, sysBase];      // ~605 mln RUB
+      const propParts = [hullBase + 5, engBase + 8, 92, sysBase]; // ~620 mln RUB (Z-drive / stern ЧПВ)
+      const wjTotal = wjParts.reduce((a, b) => a + b, 0), propTotal = propParts.reduce((a, b) => a + b, 0);
+
+      const fmt = t => t <= 800 ? `${t} млн ₽ (резерв ${800 - t} млн ₽)` : `${t} млн ₽ (превышение +${t - 800} млн ₽!)`;
+      document.getElementById('capex-wj-total').textContent = fmt(wjTotal); document.getElementById('capex-prop-total').textContent = fmt(propTotal);
+      const cols = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)'];
+      const bar = (id, parts) => { const el = document.getElementById(id); el.innerHTML = ''; parts.forEach((v, i) => { const d = document.createElement('div'); d.style.width = `${(v / 800) * 100}%`; d.style.backgroundColor = cols[i]; el.appendChild(d); }); };
+      bar('bar-wj', wjParts); bar('bar-prop', propParts);
+
+      // Detailed Annual OPEX at 35 kn cruise (~230 L/h WJ vs ~255 L/h Stern Prop)
+      const fuelPrice = 69;
+      const wjFuel = +(hours * 230 * fuelPrice / 1e6).toFixed(1);
+      const propFuel = +(hours * 255 * fuelPrice / 1e6).toFixed(1);
+      const wjEngTO = +(hours * 0.006 + 2.0).toFixed(1);
+      const propEngTO = +(hours * 0.0065 + 2.2).toFixed(1);
+      const wjPropTO = +(3.4 + (offshore ? 0.9 : 0)).toFixed(1);
+      const propPropTO = +(6.8 + (offshore ? 2.6 : 0)).toFixed(1); // Z-drive lower unit seals, oil, trim hydraulics, cavitation
+      const wjDock = 4.0, propDock = +(5.2 + (offshore ? 1.5 : 0)).toFixed(1);
+      const crewIns = 36.0;
+
+      const wjOpexYr = +(wjFuel + wjEngTO + wjPropTO + wjDock + crewIns).toFixed(1);
+      const propOpexYr = +(propFuel + propEngTO + propPropTO + propDock + crewIns).toFixed(1);
+      const wjNet = +(rev - wjOpexYr).toFixed(1), propNet = +(rev - propOpexYr).toFixed(1);
+      state.econ = { wjCapex: wjTotal, propCapex: propTotal, wjNet, propNet };
+
+      const fmtPB = (capex, net) => net > 0 ? `${(capex / net).toFixed(1)} года` : 'Не окупается';
+      document.getElementById('pb-wj').textContent = fmtPB(wjTotal, wjNet); document.getElementById('pb-prop').textContent = fmtPB(propTotal, propNet);
+      document.getElementById('pb-wj-sub').textContent = `Прибыль: ${wjNet} млн ₽/год • OPEX: ${wjOpexYr} млн ₽/год`;
+      document.getElementById('pb-prop-sub').textContent = `Прибыль: ${propNet} млн ₽/год • OPEX: ${propOpexYr} млн ₽/год`;
+
+      const rows = [
+        ['Топливо (дизель, крейсер. ~35 уз)', wjFuel, propFuel],
+        ['ТО главных двигателей (Астрахань)', wjEngTO, propEngTO],
+        ['ТО движителей (ВД vs Z-привод/ЧПВ)', wjPropTO, propPropTO],
+        ['Докование (ЮЦСС/АСРЗ) и ремонты', wjDock, propDock],
+        ['Экипаж, страховка, портовые сборы', crewIns, crewIns],
+        ['ИТОГО OPEX (в год)', wjOpexYr, propOpexYr]
+      ];
+      const tb = document.getElementById('opex-tbody'); tb.innerHTML = '';
+      rows.forEach((r, idx) => {
+        const diff5 = +((r[2] - r[1]) * 5).toFixed(1), isTot = idx === rows.length - 1, tr = document.createElement('tr');
+        tr.className = isTot ? 'font-bold bg-[var(--background)]' : '';
+        tr.innerHTML = `<td class="py-2 pr-3 font-sans ${isTot ? 'font-bold' : ''}">${r[0]}</td><td class="py-2 px-3 text-right">${r[1].toFixed(1)} млн ₽</td><td class="py-2 px-3 text-right">${r[2].toFixed(1)} млн ₽</td><td class="py-2 pl-3 text-right" style="color:${diff5 > 0 ? 'var(--success)' : 'var(--muted-foreground)'}">${diff5 > 0 ? '−' + diff5.toFixed(1) + ' млн ₽ (ВД выгоднее)' : '0 млн ₽'}</td>`;
+        tb.appendChild(tr);
+      });
+      drawPaybackChart();
+    }
+
+    window.addEventListener('themechange', () => { onSimChange(); if (state.tab === 'compare') drawEfficiencyChart(); if (state.tab === 'budget') drawPaybackChart(); });
+    window.addEventListener('resize', () => { if (state.tab === 'compare') drawEfficiencyChart(); if (state.tab === 'budget') drawPaybackChart(); });
+    renderCriteria(); onSimChange(); updateBudget(); requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
